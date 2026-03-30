@@ -1,0 +1,1902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crypto Analysis Tool</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface2: #1c2330;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --red: #f85149;
+      --orange: #d29922;
+      --purple: #bc8cff;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 14px;
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    header .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      margin-left: auto;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px 24px;
+    }
+
+    /* Search & Controls */
+    .controls {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 200px;
+      max-width: 400px;
+    }
+
+    .search-wrap input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 14px 9px 38px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-wrap input:focus { border-color: var(--accent); }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    select, button {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 9px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    select:focus, button:hover { border-color: var(--accent); }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0d1117;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover { background: #79c0ff; border-color: #79c0ff; }
+
+    .btn-refresh {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Market Overview Cards */
+    .market-overview {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .stat-card .label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+
+    .stat-card .value {
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .stat-card .change {
+      font-size: 12px;
+      margin-top: 4px;
+    }
+
+    .up { color: var(--green); }
+    .down { color: var(--red); }
+    .neutral { color: var(--muted); }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 20px;
+    }
+
+    @media (max-width: 1000px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    /* Table */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-header h2 {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th {
+      padding: 10px 14px;
+      text-align: right;
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th:first-child, th:nth-child(2) { text-align: left; }
+
+    td {
+      padding: 11px 14px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td:first-child, td:nth-child(2) { text-align: left; }
+
+    tr:last-child td { border-bottom: none; }
+
+    tr:hover td { background: var(--surface2); }
+
+    .rank { color: var(--muted); font-size: 12px; }
+
+    .coin-info { display: flex; align-items: center; gap: 8px; }
+
+    .coin-info img {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+    }
+
+    .coin-name { font-weight: 600; }
+    .coin-symbol { color: var(--muted); font-size: 12px; }
+
+    .sparkline-cell canvas { display: block; }
+
+    /* Right Panel */
+    .right-panel { display: flex; flex-direction: column; gap: 16px; }
+
+    /* Detail Chart */
+    .chart-container { padding: 16px; }
+
+    .chart-controls {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .period-btn {
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .period-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0d1117;
+    }
+
+    /* Coin Detail */
+    .coin-detail-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .coin-detail-header img { width: 36px; height: 36px; border-radius: 50%; }
+
+    .coin-detail-header .name { font-size: 16px; font-weight: 700; }
+    .coin-detail-header .symbol { color: var(--muted); font-size: 13px; }
+
+    .coin-detail-header .price {
+      margin-left: auto;
+      text-align: right;
+    }
+
+    .coin-detail-header .price .amount { font-size: 22px; font-weight: 700; }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      background: var(--border);
+      border-top: 1px solid var(--border);
+    }
+
+    .metric-item {
+      background: var(--surface);
+      padding: 12px 16px;
+    }
+
+    .metric-item .m-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .metric-item .m-value { font-size: 13px; font-weight: 600; }
+
+    /* Indicators */
+    .indicators { padding: 14px 16px; }
+    .indicator-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .indicator-row:last-child { border-bottom: none; }
+    .ind-name { color: var(--muted); font-size: 12px; }
+    .ind-value { font-weight: 600; font-size: 13px; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-buy { background: rgba(63,185,80,0.15); color: var(--green); }
+    .badge-sell { background: rgba(248,81,73,0.15); color: var(--red); }
+    .badge-neutral { background: rgba(139,148,158,0.15); color: var(--muted); }
+
+    /* RSI Bar */
+    .rsi-bar-wrap { width: 80px; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+    .rsi-bar { height: 100%; border-radius: 3px; transition: width 0.4s; }
+
+    /* Loading / Error */
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px;
+      color: var(--muted);
+      gap: 10px;
+    }
+
+    .spinner {
+      width: 20px; height: 20px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-msg {
+      color: var(--red);
+      padding: 12px 16px;
+      font-size: 13px;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      background: rgba(88,166,255,0.12);
+      color: var(--accent);
+    }
+
+    /* Pagination */
+    .pagination {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .pagination span { color: var(--muted); font-size: 12px; margin-right: auto; }
+
+    /* Tooltip override */
+    .chartjs-tooltip {
+      background: var(--surface2) !important;
+      border: 1px solid var(--border) !important;
+    }
+
+    /* Watchlist */
+    .tab-bar {
+      display: flex;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      border-radius: 6px;
+      padding: 5px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .tab-btn:hover { color: var(--text); background: var(--surface2); border-color: transparent; }
+
+    .tab-btn.active { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+
+    .star-btn {
+      background: none;
+      border: none;
+      padding: 2px 4px;
+      cursor: pointer;
+      color: var(--border);
+      font-size: 16px;
+      line-height: 1;
+      transition: color 0.15s, transform 0.15s;
+    }
+
+    .star-btn:hover { color: var(--orange); transform: scale(1.2); border-color: transparent; }
+    .star-btn.starred { color: var(--orange); }
+
+    .wl-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 20px;
+      color: var(--muted);
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .wl-empty svg { opacity: 0.3; }
+
+    .wl-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      background: var(--orange);
+      color: #0d1117;
+      font-size: 10px;
+      font-weight: 700;
+      border-radius: 9px;
+      padding: 0 5px;
+      margin-left: 5px;
+    }
+
+    .detail-star-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1;
+      margin-left: 8px;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .detail-star-btn:hover { color: var(--orange); border-color: var(--orange); }
+    .detail-star-btn.starred { color: var(--orange); border-color: var(--orange); }
+
+    /* Price Alerts */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 360px;
+      padding: 24px;
+      transform: translateY(10px);
+      transition: transform 0.2s;
+    }
+
+    .modal-overlay.open .modal { transform: translateY(0); }
+
+    .modal h3 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+    .modal .modal-sub { font-size: 12px; color: var(--muted); margin-bottom: 20px; }
+
+    .modal-field { margin-bottom: 14px; }
+    .modal-field label { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px; }
+
+    .modal-field input, .modal-field select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .modal-field input:focus, .modal-field select:focus { border-color: var(--accent); outline: none; }
+
+    .modal-actions { display: flex; gap: 8px; margin-top: 20px; }
+    .modal-actions button { flex: 1; }
+
+    .bell-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      cursor: pointer;
+      color: var(--muted);
+      line-height: 1;
+      margin-left: 4px;
+      transition: color 0.15s, border-color 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .bell-btn:hover { color: var(--accent); border-color: var(--accent); }
+    .bell-btn.has-alerts { color: var(--accent); border-color: var(--accent); }
+
+    .alert-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .alert-item:last-child { border-bottom: none; }
+
+    .alert-item img { width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; }
+
+    .alert-info { flex: 1; min-width: 0; }
+    .alert-info .a-coin { font-size: 12px; font-weight: 600; }
+    .alert-info .a-cond { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .alert-price { font-size: 12px; font-weight: 600; text-align: right; }
+    .alert-price.above { color: var(--green); }
+    .alert-price.below { color: var(--red); }
+
+    .alert-triggered-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(210,153,34,0.15);
+      color: var(--orange);
+    }
+
+    .del-alert-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+      line-height: 1;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .del-alert-btn:hover { color: var(--red); background: rgba(248,81,73,0.1); border-color: transparent; }
+
+    .alerts-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 20px;
+      color: var(--muted);
+      font-size: 12px;
+      gap: 8px;
+    }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 300;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      max-width: 320px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      animation: slideIn 0.25s ease;
+      pointer-events: all;
+    }
+
+    .toast.toast-alert { border-left: 3px solid var(--orange); }
+
+    @keyframes slideIn {
+      from { transform: translateX(30px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    .toast img { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; }
+    .toast-body .t-title { font-size: 13px; font-weight: 700; margin-bottom: 3px; }
+    .toast-body .t-msg { font-size: 12px; color: var(--muted); }
+
+    /* Portfolio */
+    .portfolio-section { margin-top: 20px; }
+
+    .portfolio-top {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+      margin-bottom: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 800px) { .portfolio-top { grid-template-columns: 1fr; } }
+
+    .portfolio-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 700px) { .portfolio-stats { grid-template-columns: 1fr 1fr; } }
+
+    .pstat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .pstat .ps-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px; }
+    .pstat .ps-value { font-size: 18px; font-weight: 700; }
+    .pstat .ps-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+    .portfolio-chart-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 180px;
+    }
+
+    .portfolio-chart-wrap .pc-title { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 10px; align-self: flex-start; }
+
+    .portfolio-chart-wrap canvas { max-width: 150px; max-height: 150px; }
+
+    .ptable th:first-child { text-align: left; }
+    .ptable td:first-child { text-align: left; }
+
+    .ptable th, .ptable td { padding: 10px 14px; }
+
+    .pnl-positive { color: var(--green); }
+    .pnl-negative { color: var(--red); }
+
+    .del-holding-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 4px;
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    .del-holding-btn:hover { color: var(--red); background: rgba(248,81,73,0.1); border-color: transparent; }
+
+    .portfolio-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 20px;
+      color: var(--muted);
+      font-size: 13px;
+      gap: 10px;
+    }
+
+    .portfolio-empty svg { opacity: 0.25; }
+
+    .wallet-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      cursor: pointer;
+      color: var(--muted);
+      line-height: 1;
+      margin-left: 4px;
+      transition: color 0.15s, border-color 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .wallet-btn:hover { color: var(--purple); border-color: var(--purple); }
+    .wallet-btn.in-portfolio { color: var(--purple); border-color: var(--purple); }
+
+    .alloc-legend { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; width: 100%; }
+    .alloc-row { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+    .alloc-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .alloc-label { flex: 1; color: var(--muted); }
+    .alloc-pct { font-weight: 600; }
+  </style>
+</head>
+<body>
+
+<header>
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+    <circle cx="12" cy="12" r="10" stroke="#58a6ff" stroke-width="2"/>
+    <path d="M8 12h8M12 8v8" stroke="#58a6ff" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+  <h1>CryptoAnalyst</h1>
+  <span class="subtitle">Powered by CoinGecko API &bull; Live Data</span>
+</header>
+
+<div class="container">
+
+  <!-- Controls -->
+  <div class="controls">
+    <div class="search-wrap">
+      <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+      </svg>
+      <input type="text" id="searchInput" placeholder="Search coin..." />
+    </div>
+    <select id="currencySelect">
+      <option value="usd">USD</option>
+      <option value="eur">EUR</option>
+      <option value="btc">BTC</option>
+      <option value="eth">ETH</option>
+    </select>
+    <select id="categorySelect">
+      <option value="">All Categories</option>
+      <option value="layer-1">Layer 1</option>
+      <option value="decentralized-finance-defi">DeFi</option>
+      <option value="non-fungible-tokens-nft">NFT</option>
+      <option value="stablecoins">Stablecoins</option>
+    </select>
+    <button class="btn-primary btn-refresh" onclick="loadMarket()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16"/>
+      </svg>
+      Refresh
+    </button>
+  </div>
+
+  <!-- Market Stats -->
+  <div class="market-overview" id="marketOverview">
+    <div class="stat-card"><div class="label">Global Mkt Cap</div><div class="value" id="globalMcap">--</div><div class="change" id="globalMcapChg">--</div></div>
+    <div class="stat-card"><div class="label">24h Volume</div><div class="value" id="globalVol">--</div></div>
+    <div class="stat-card"><div class="label">BTC Dominance</div><div class="value" id="btcDom">--</div></div>
+    <div class="stat-card"><div class="label">ETH Dominance</div><div class="value" id="ethDom">--</div></div>
+    <div class="stat-card"><div class="label">Active Coins</div><div class="value" id="activeCoins">--</div></div>
+    <div class="stat-card"><div class="label">Markets</div><div class="value" id="activeMarkets">--</div></div>
+  </div>
+
+  <!-- Main Grid -->
+  <div class="main-grid">
+
+    <!-- Left: Coin Table -->
+    <div>
+      <div class="card">
+        <div class="card-header">
+          <div class="tab-bar">
+            <button class="tab-btn active" id="tabAll" onclick="switchTab('all')">All Coins</button>
+            <button class="tab-btn" id="tabWatchlist" onclick="switchTab('watchlist')">Watchlist<span class="wl-count" id="wlCount" style="display:none">0</span></button>
+          </div>
+          <span class="tag" id="lastUpdated">Loading...</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th></th>
+                <th>#</th>
+                <th>Coin</th>
+                <th>Price</th>
+                <th>1h %</th>
+                <th>24h %</th>
+                <th>7d %</th>
+                <th>Market Cap</th>
+                <th>Volume 24h</th>
+                <th>7d Chart</th>
+              </tr>
+            </thead>
+            <tbody id="coinTable">
+              <tr><td colspan="10"><div class="loading"><div class="spinner"></div> Fetching market data...</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <span id="pageInfo">Page 1</span>
+          <button onclick="changePage(-1)">&#8592; Prev</button>
+          <button onclick="changePage(1)">Next &#8594;</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Detail Panel -->
+    <div class="right-panel">
+
+      <!-- Coin Detail -->
+      <div class="card" id="detailCard">
+        <div class="coin-detail-header">
+          <img id="detailImg" src="https://assets.coingecko.com/coins/images/1/small/bitcoin.png" alt="BTC" />
+          <div>
+            <div class="name" id="detailName">Bitcoin</div>
+            <div class="symbol" id="detailSymbol">BTC</div>
+          </div>
+          <div class="price">
+            <div class="amount" id="detailPrice">--</div>
+            <div id="detailChange" class="change">--</div>
+          </div>
+          <button class="detail-star-btn" id="detailStarBtn" onclick="toggleWatchlistFromDetail()" title="Add to watchlist">&#9733;</button>
+          <button class="bell-btn" id="detailBellBtn" onclick="openAlertModal()" title="Set price alert">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+          </button>
+          <button class="wallet-btn" id="detailWalletBtn" onclick="openPortfolioModal()" title="Add to portfolio">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 12V22H4V12"/><path d="M22 7H2v5h20V7z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>
+            </svg>
+          </button>
+        </div>
+        <div class="chart-container">
+          <div class="chart-controls" id="periodBtns">
+            <button class="period-btn active" data-d="1">1D</button>
+            <button class="period-btn" data-d="7">7D</button>
+            <button class="period-btn" data-d="30">1M</button>
+            <button class="period-btn" data-d="90">3M</button>
+            <button class="period-btn" data-d="365">1Y</button>
+          </div>
+          <canvas id="priceChart" height="180"></canvas>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-item"><div class="m-label">Market Cap</div><div class="m-value" id="dMcap">--</div></div>
+          <div class="metric-item"><div class="m-label">Volume 24h</div><div class="m-value" id="dVol">--</div></div>
+          <div class="metric-item"><div class="m-label">24h High</div><div class="m-value up" id="dHigh">--</div></div>
+          <div class="metric-item"><div class="m-label">24h Low</div><div class="m-value down" id="dLow">--</div></div>
+          <div class="metric-item"><div class="m-label">Circulating Supply</div><div class="m-value" id="dSupply">--</div></div>
+          <div class="metric-item"><div class="m-label">ATH</div><div class="m-value" id="dAth">--</div></div>
+        </div>
+      </div>
+
+      <!-- Technical Indicators -->
+      <div class="card">
+        <div class="card-header"><h2>Technical Indicators</h2></div>
+        <div class="indicators" id="indicatorsPanel">
+          <div class="loading"><div class="spinner"></div> Loading chart...</div>
+        </div>
+      </div>
+
+      <!-- Price Alerts -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Price Alerts</h2>
+          <button class="btn-primary" style="padding:5px 12px;font-size:12px" onclick="openAlertModal()">+ New Alert</button>
+        </div>
+        <div id="alertsList"></div>
+      </div>
+
+    </div>
+  </div><!-- /main-grid -->
+
+  <!-- Portfolio Section -->
+  <div class="portfolio-section">
+    <div class="card">
+      <div class="card-header">
+        <h2>Portfolio</h2>
+        <button class="btn-primary" style="padding:5px 14px;font-size:12px" onclick="openPortfolioModal()">+ Add Holding</button>
+      </div>
+      <div id="portfolioBody">
+        <div class="portfolio-empty">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M20 12V22H4V12"/><path d="M22 7H2v5h20V7z"/><path d="M12 22V7"/>
+            <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>
+          </svg>
+          No holdings yet. Add a coin to start tracking your portfolio.
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<!-- Alert Modal -->
+<div class="modal-overlay" id="alertModal" onclick="handleModalOverlayClick(event)">
+  <div class="modal">
+    <h3>Set Price Alert</h3>
+    <p class="modal-sub" id="alertModalSub">Get notified when the price condition is met.</p>
+    <div class="modal-field">
+      <label>Condition</label>
+      <select id="alertCondition">
+        <option value="above">Price goes above</option>
+        <option value="below">Price goes below</option>
+      </select>
+    </div>
+    <div class="modal-field">
+      <label>Target Price (<span id="alertCurrencyLabel">USD</span>)</label>
+      <input type="number" id="alertTargetPrice" placeholder="e.g. 50000" min="0" step="any" />
+    </div>
+    <div class="modal-actions">
+      <button onclick="closeAlertModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveAlert()">Create Alert</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Portfolio Modal -->
+<div class="modal-overlay" id="portfolioModal" onclick="handlePortfolioOverlayClick(event)">
+  <div class="modal">
+    <h3 id="portfolioModalTitle">Add Holding</h3>
+    <p class="modal-sub" id="portfolioModalSub">Track a coin in your portfolio.</p>
+    <div class="modal-field">
+      <label>Coin</label>
+      <select id="pfCoinSelect" onchange="onPfCoinChange()"></select>
+    </div>
+    <div class="modal-field">
+      <label>Quantity</label>
+      <input type="number" id="pfQuantity" placeholder="e.g. 0.5" min="0" step="any" />
+    </div>
+    <div class="modal-field">
+      <label>Average Buy Price (<span id="pfCurrencyLabel">USD</span>)</label>
+      <input type="number" id="pfBuyPrice" placeholder="e.g. 45000" min="0" step="any" />
+    </div>
+    <div class="modal-actions">
+      <button onclick="closePortfolioModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveHolding()">Add Holding</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API = 'https://api.coingecko.com/api/v3';
+  let currentCoin = { id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin', image: 'https://assets.coingecko.com/coins/images/1/small/bitcoin.png' };
+  let currentPeriod = 1;
+  let currentPage = 1;
+  let allCoins = [];
+  let priceChartObj = null;
+  let currency = 'usd';
+  const currencySymbols = { usd: '$', eur: '€', btc: '₿', eth: 'Ξ' };
+  let activeTab = 'all';
+
+  // Watchlist (persisted to localStorage)
+  function loadWatchlist() {
+    try { return new Set(JSON.parse(localStorage.getItem('wl') || '[]')); } catch { return new Set(); }
+  }
+  function saveWatchlist(set) {
+    localStorage.setItem('wl', JSON.stringify([...set]));
+  }
+  let watchlist = loadWatchlist();
+
+  function toggleWatchlist(id, event) {
+    if (event) event.stopPropagation();
+    if (watchlist.has(id)) watchlist.delete(id);
+    else watchlist.add(id);
+    saveWatchlist(watchlist);
+    updateWatchlistUI();
+    if (activeTab === 'watchlist') renderCurrentTab();
+  }
+
+  function toggleWatchlistFromDetail() {
+    toggleWatchlist(currentCoin.id, null);
+    updateDetailStar();
+  }
+
+  function updateWatchlistUI() {
+    const count = watchlist.size;
+    const badge = document.getElementById('wlCount');
+    badge.textContent = count;
+    badge.style.display = count > 0 ? 'inline-flex' : 'none';
+    // Refresh star states in table without full re-render
+    document.querySelectorAll('.star-btn').forEach(btn => {
+      const id = btn.dataset.id;
+      btn.classList.toggle('starred', watchlist.has(id));
+      btn.title = watchlist.has(id) ? 'Remove from watchlist' : 'Add to watchlist';
+    });
+  }
+
+  function updateDetailStar() {
+    const btn = document.getElementById('detailStarBtn');
+    if (!btn) return;
+    const isStarred = watchlist.has(currentCoin.id);
+    btn.classList.toggle('starred', isStarred);
+    btn.title = isStarred ? 'Remove from watchlist' : 'Add to watchlist';
+  }
+
+  function switchTab(tab) {
+    activeTab = tab;
+    currentPage = 1;
+    document.getElementById('tabAll').classList.toggle('active', tab === 'all');
+    document.getElementById('tabWatchlist').classList.toggle('active', tab === 'watchlist');
+    renderCurrentTab();
+  }
+
+  function renderCurrentTab() {
+    const search = document.getElementById('searchInput').value.trim().toLowerCase();
+    let coins = allCoins;
+    if (activeTab === 'watchlist') coins = allCoins.filter(c => watchlist.has(c.id));
+    if (search) coins = coins.filter(c => c.name.toLowerCase().includes(search) || c.symbol.toLowerCase().includes(search));
+    renderTable(coins);
+  }
+
+  // ── Price Alerts ──────────────────────────────────────────────────────────
+
+  function loadAlerts() {
+    try { return JSON.parse(localStorage.getItem('price_alerts') || '[]'); } catch { return []; }
+  }
+  function saveAlerts() {
+    localStorage.setItem('price_alerts', JSON.stringify(alerts));
+  }
+  let alerts = loadAlerts();
+
+  function openAlertModal() {
+    document.getElementById('alertModalSub').textContent =
+      `Alert for ${currentCoin.name} (${currentCoin.symbol})`;
+    document.getElementById('alertCurrencyLabel').textContent = currency.toUpperCase();
+    document.getElementById('alertTargetPrice').value = '';
+    document.getElementById('alertCondition').value = 'above';
+    document.getElementById('alertModal').classList.add('open');
+    setTimeout(() => document.getElementById('alertTargetPrice').focus(), 150);
+  }
+
+  function closeAlertModal() {
+    document.getElementById('alertModal').classList.remove('open');
+  }
+
+  function handleModalOverlayClick(e) {
+    if (e.target === document.getElementById('alertModal')) closeAlertModal();
+  }
+
+  function saveAlert() {
+    const targetPrice = parseFloat(document.getElementById('alertTargetPrice').value);
+    if (!targetPrice || targetPrice <= 0) {
+      document.getElementById('alertTargetPrice').style.borderColor = 'var(--red)';
+      setTimeout(() => document.getElementById('alertTargetPrice').style.borderColor = '', 1200);
+      return;
+    }
+    const condition = document.getElementById('alertCondition').value;
+    alerts.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      coinId: currentCoin.id,
+      coinName: currentCoin.name,
+      symbol: currentCoin.symbol,
+      image: currentCoin.image,
+      condition,
+      targetPrice,
+      currency,
+      triggered: false,
+      createdAt: Date.now(),
+    });
+    saveAlerts();
+    closeAlertModal();
+    renderAlerts();
+    updateBellBtn();
+    requestNotificationPermission();
+    showToast(currentCoin.image, 'Alert Created',
+      `Notify when ${currentCoin.name} goes ${condition} ${fmtPriceRaw(targetPrice, currency)}`);
+  }
+
+  function deleteAlert(id) {
+    alerts = alerts.filter(a => a.id !== id);
+    saveAlerts();
+    renderAlerts();
+    updateBellBtn();
+  }
+
+  function renderAlerts() {
+    const el = document.getElementById('alertsList');
+    if (!alerts.length) {
+      el.innerHTML = `<div class="alerts-empty">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        No active alerts. Click "+ New Alert" to create one.
+      </div>`;
+      return;
+    }
+    el.innerHTML = alerts.slice().sort((a, b) => a.triggered - b.triggered || b.createdAt - a.createdAt).map(a => `
+      <div class="alert-item">
+        <img src="${a.image}" alt="${a.symbol}" />
+        <div class="alert-info">
+          <div class="a-coin">${a.coinName} <span style="color:var(--muted);font-weight:400">${a.symbol}</span></div>
+          <div class="a-cond">${a.condition === 'above' ? 'Price above' : 'Price below'} &bull; ${a.currency.toUpperCase()}</div>
+        </div>
+        <div class="alert-price ${a.condition}">${fmtPriceRaw(a.targetPrice, a.currency)}</div>
+        ${a.triggered ? '<span class="alert-triggered-badge">TRIGGERED</span>' : ''}
+        <button class="del-alert-btn" onclick="deleteAlert('${a.id}')" title="Delete alert">&times;</button>
+      </div>
+    `).join('');
+  }
+
+  function updateBellBtn() {
+    const btn = document.getElementById('detailBellBtn');
+    if (!btn) return;
+    const coinAlerts = alerts.filter(a => a.coinId === currentCoin.id && !a.triggered);
+    btn.classList.toggle('has-alerts', coinAlerts.length > 0);
+    btn.title = coinAlerts.length > 0
+      ? `${coinAlerts.length} active alert${coinAlerts.length > 1 ? 's' : ''} for ${currentCoin.name}`
+      : 'Set price alert';
+  }
+
+  function checkAlerts() {
+    if (!alerts.length || !allCoins.length) return;
+    let changed = false;
+    alerts.forEach(a => {
+      if (a.triggered) return;
+      const coin = allCoins.find(c => c.id === a.coinId);
+      if (!coin) return;
+      const price = coin.current_price;
+      const hit = (a.condition === 'above' && price >= a.targetPrice) ||
+                  (a.condition === 'below' && price <= a.targetPrice);
+      if (hit) {
+        a.triggered = true;
+        changed = true;
+        const msg = `${a.coinName} is now ${a.condition} ${fmtPriceRaw(a.targetPrice, a.currency)} — current price: ${fmtPriceRaw(price, a.currency)}`;
+        showToast(a.image, `Alert: ${a.coinName} ${a.condition === 'above' ? 'surged' : 'dropped'}!`, msg, true);
+        if (Notification.permission === 'granted') {
+          new Notification(`CryptoAnalyst — ${a.coinName} Alert`, { body: msg, icon: a.image });
+        }
+      }
+    });
+    if (changed) { saveAlerts(); renderAlerts(); updateBellBtn(); }
+  }
+
+  function requestNotificationPermission() {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+  }
+
+  function fmtPriceRaw(p, cur) {
+    const sym = currencySymbols[cur] || (cur.toUpperCase() + ' ');
+    if (p >= 1000) return sym + p.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    if (p >= 1) return sym + p.toFixed(4);
+    if (p >= 0.01) return sym + p.toFixed(5);
+    return sym + p.toFixed(8);
+  }
+
+  // Toast
+  function showToast(img, title, msg, isAlert = false) {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast' + (isAlert ? ' toast-alert' : '');
+    toast.innerHTML = `<img src="${img}" alt="" /><div class="toast-body"><div class="t-title">${title}</div><div class="t-msg">${msg}</div></div>`;
+    container.appendChild(toast);
+    setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.4s'; setTimeout(() => toast.remove(), 400); }, 5000);
+  }
+
+  // Helpers
+  function fmt(n, decimals = 2) {
+    if (n == null) return '--';
+    if (Math.abs(n) >= 1e12) return (n / 1e12).toFixed(2) + 'T';
+    if (Math.abs(n) >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+    if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+    if (Math.abs(n) >= 1e3) return n.toLocaleString(undefined, { maximumFractionDigits: decimals });
+    return n.toFixed(Math.max(2, decimals));
+  }
+
+  function fmtPrice(p) {
+    if (p == null) return '--';
+    const sym = currencySymbols[currency] || '';
+    if (p >= 1000) return sym + p.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    if (p >= 1) return sym + p.toFixed(4);
+    if (p >= 0.01) return sym + p.toFixed(5);
+    return sym + p.toFixed(8);
+  }
+
+  function chgClass(v) { return v > 0 ? 'up' : v < 0 ? 'down' : 'neutral'; }
+  function chgStr(v) { if (v == null) return '--'; return (v > 0 ? '+' : '') + v.toFixed(2) + '%'; }
+
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // Load Global Market Data
+  async function loadGlobal() {
+    try {
+      const r = await fetch(`${API}/global`);
+      const d = (await r.json()).data;
+      document.getElementById('globalMcap').textContent = '$' + fmt(d.total_market_cap.usd);
+      const chg = d.market_cap_change_percentage_24h_usd;
+      const el = document.getElementById('globalMcapChg');
+      el.textContent = chgStr(chg);
+      el.className = 'change ' + chgClass(chg);
+      document.getElementById('globalVol').textContent = '$' + fmt(d.total_volume.usd);
+      document.getElementById('btcDom').textContent = d.market_cap_percentage.btc.toFixed(1) + '%';
+      document.getElementById('ethDom').textContent = d.market_cap_percentage.eth.toFixed(1) + '%';
+      document.getElementById('activeCoins').textContent = d.active_cryptocurrencies.toLocaleString();
+      document.getElementById('activeMarkets').textContent = d.markets.toLocaleString();
+    } catch(e) { console.warn('Global stats error', e); }
+  }
+
+  // Load Market
+  async function loadMarket() {
+    currency = document.getElementById('currencySelect').value;
+    const search = document.getElementById('searchInput').value.trim().toLowerCase();
+    const category = document.getElementById('categorySelect').value;
+    document.getElementById('coinTable').innerHTML = '<tr><td colspan="9"><div class="loading"><div class="spinner"></div> Fetching market data...</div></td></tr>';
+
+    try {
+      let url = `${API}/coins/markets?vs_currency=${currency}&order=market_cap_desc&per_page=50&page=1&sparkline=true&price_change_percentage=1h,24h,7d`;
+      if (category) url += `&category=${category}`;
+      const r = await fetch(url);
+      allCoins = await r.json();
+
+      document.getElementById('lastUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+
+      renderCurrentTab();
+      updateWatchlistUI();
+      checkAlerts();
+      renderPortfolio();
+      loadGlobal();
+    } catch(e) {
+      document.getElementById('coinTable').innerHTML = `<tr><td colspan="10"><div class="error-msg">Error fetching data. CoinGecko rate limit may apply — try again in 60s.</div></td></tr>`;
+    }
+  }
+
+  function renderTable(coins) {
+    const sym = currencySymbols[currency] || '';
+    const start = (currentPage - 1) * 20;
+    const page = coins.slice(start, start + 20);
+    document.getElementById('pageInfo').textContent = `Showing ${start + 1}–${Math.min(start + page.length, coins.length)} of ${coins.length}`;
+
+    if (!page.length) {
+      if (activeTab === 'watchlist' && watchlist.size === 0) {
+        document.getElementById('coinTable').innerHTML = `<tr><td colspan="10"><div class="wl-empty"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Your watchlist is empty.<span>Click the star on any coin to add it here.</span></div></td></tr>`;
+      } else {
+        document.getElementById('coinTable').innerHTML = '<tr><td colspan="10"><div class="loading">No results found.</div></td></tr>';
+      }
+      return;
+    }
+
+    document.getElementById('coinTable').innerHTML = page.map(c => {
+      const chg1h = c.price_change_percentage_1h_in_currency;
+      const chg24 = c.price_change_percentage_24h_in_currency;
+      const chg7d = c.price_change_percentage_7d_in_currency;
+      const spark = buildSparkline(c.sparkline_in_7d?.price, chg7d);
+      const starred = watchlist.has(c.id);
+      return `<tr class="coin-row" style="cursor:pointer"
+          data-id="${escHtml(c.id)}"
+          data-symbol="${escHtml(c.symbol.toUpperCase())}"
+          data-name="${escHtml(c.name)}"
+          data-image="${escHtml(c.image)}">
+        <td><button class="star-btn ${starred ? 'starred' : ''}" data-id="${escHtml(c.id)}" title="${starred ? 'Remove from watchlist' : 'Add to watchlist'}">&#9733;</button></td>
+        <td class="rank">${c.market_cap_rank || '--'}</td>
+        <td>
+          <div class="coin-info">
+            <img src="${escHtml(c.image)}" alt="${escHtml(c.symbol)}" loading="lazy" />
+            <div>
+              <div class="coin-name">${escHtml(c.name)}</div>
+              <div class="coin-symbol">${escHtml(c.symbol.toUpperCase())}</div>
+            </div>
+          </div>
+        </td>
+        <td>${fmtPrice(c.current_price)}</td>
+        <td class="${chgClass(chg1h)}">${chgStr(chg1h)}</td>
+        <td class="${chgClass(chg24)}">${chgStr(chg24)}</td>
+        <td class="${chgClass(chg7d)}">${chgStr(chg7d)}</td>
+        <td>${sym}${fmt(c.market_cap)}</td>
+        <td>${sym}${fmt(c.total_volume)}</td>
+        <td>${spark}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function buildSparkline(prices, chg) {
+    if (!prices || !prices.length) return '<span class="neutral">--</span>';
+    const min = Math.min(...prices), max = Math.max(...prices);
+    const w = 80, h = 32;
+    const pts = prices.filter((_, i) => i % Math.ceil(prices.length / 40) === 0);
+    const coords = pts.map((p, i) => {
+      const x = (i / (pts.length - 1)) * w;
+      const y = h - ((p - min) / (max - min + 0.0001)) * h;
+      return `${x},${y}`;
+    }).join(' ');
+    const color = chg >= 0 ? '#3fb950' : '#f85149';
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline points="${coords}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+  }
+
+  function changePage(dir) {
+    const search = document.getElementById('searchInput').value.trim().toLowerCase();
+    let coins = activeTab === 'watchlist' ? allCoins.filter(c => watchlist.has(c.id)) : allCoins;
+    if (search) coins = coins.filter(c => c.name.toLowerCase().includes(search) || c.symbol.toLowerCase().includes(search));
+    const maxPage = Math.ceil(coins.length / 20);
+    currentPage = Math.max(1, Math.min(currentPage + dir, maxPage));
+    renderTable(coins);
+  }
+
+  // Select Coin → load detail
+  async function selectCoin(id, symbol, name, image) {
+    currentCoin = { id, symbol, name, image };
+    document.getElementById('detailName').textContent = name;
+    document.getElementById('detailSymbol').textContent = symbol;
+    document.getElementById('detailImg').src = image;
+    document.getElementById('detailPrice').textContent = '--';
+    document.getElementById('detailChange').textContent = '--';
+    updateDetailStar();
+    updateBellBtn();
+    updateWalletBtn();
+
+    // Load coin detail
+    try {
+      const r = await fetch(`${API}/coins/${id}?localization=false&tickers=false&community_data=false&developer_data=false`);
+      const d = await r.json();
+      const md = d.market_data;
+      const price = md.current_price[currency];
+      const chg = md.price_change_percentage_24h;
+
+      document.getElementById('detailPrice').textContent = fmtPrice(price);
+      const chgEl = document.getElementById('detailChange');
+      chgEl.textContent = chgStr(chg);
+      chgEl.className = 'change ' + chgClass(chg);
+
+      const sym = currencySymbols[currency] || '';
+      document.getElementById('dMcap').textContent = sym + fmt(md.market_cap[currency]);
+      document.getElementById('dVol').textContent = sym + fmt(md.total_volume[currency]);
+      document.getElementById('dHigh').textContent = fmtPrice(md.high_24h[currency]);
+      document.getElementById('dLow').textContent = fmtPrice(md.low_24h[currency]);
+      document.getElementById('dSupply').textContent = fmt(md.circulating_supply, 0);
+      document.getElementById('dAth').textContent = fmtPrice(md.ath[currency]);
+    } catch(e) { console.warn('Detail load error', e); }
+
+    loadPriceChart(id, currentPeriod);
+  }
+
+  // Price Chart
+  async function loadPriceChart(id, days) {
+    document.getElementById('indicatorsPanel').innerHTML = '<div class="loading"><div class="spinner"></div> Computing indicators...</div>';
+    try {
+      const r = await fetch(`${API}/coins/${id}/market_chart?vs_currency=${currency}&days=${days}`);
+      const d = await r.json();
+      const prices = d.prices.map(p => p[1]);
+      const labels = d.prices.map(p => {
+        const dt = new Date(p[0]);
+        return days <= 1 ? dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : dt.toLocaleDateString([], { month: 'short', day: 'numeric' });
+      });
+
+      drawChart(labels, prices, days);
+      computeIndicators(prices);
+    } catch(e) {
+      document.getElementById('indicatorsPanel').innerHTML = '<div class="error-msg">Could not load chart data.</div>';
+    }
+  }
+
+  function drawChart(labels, prices, days) {
+    const ctx = document.getElementById('priceChart').getContext('2d');
+    if (priceChartObj) priceChartObj.destroy();
+
+    const isUp = prices[prices.length - 1] >= prices[0];
+    const color = isUp ? '#3fb950' : '#f85149';
+
+    // Thin out labels for readability
+    const step = Math.max(1, Math.floor(labels.length / 8));
+    const sparseLabels = labels.map((l, i) => i % step === 0 ? l : '');
+
+    priceChartObj = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: sparseLabels,
+        datasets: [{
+          data: prices,
+          borderColor: color,
+          borderWidth: 2,
+          pointRadius: 0,
+          fill: true,
+          backgroundColor: (ctx2) => {
+            const g = ctx2.chart.ctx.createLinearGradient(0, 0, 0, 180);
+            g.addColorStop(0, color + '33');
+            g.addColorStop(1, color + '00');
+            return g;
+          },
+          tension: 0.3,
+        }]
+      },
+      options: {
+        responsive: true,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#1c2330',
+            borderColor: '#30363d',
+            borderWidth: 1,
+            titleColor: '#8b949e',
+            bodyColor: '#e6edf3',
+            callbacks: {
+              label: ctx2 => ' ' + fmtPrice(ctx2.raw)
+            }
+          }
+        },
+        scales: {
+          x: { grid: { color: '#21262d' }, ticks: { color: '#8b949e', font: { size: 10 }, maxRotation: 0 } },
+          y: { grid: { color: '#21262d' }, ticks: { color: '#8b949e', font: { size: 10 }, callback: v => fmtPrice(v) }, position: 'right' }
+        }
+      }
+    });
+  }
+
+  // Technical Indicators
+  function computeIndicators(prices) {
+    const p = prices;
+    const last = p[p.length - 1];
+
+    // SMA
+    const sma20 = avg(p.slice(-20));
+    const sma50 = avg(p.slice(-50));
+    const ema12 = ema(p, 12);
+    const ema26 = ema(p, 26);
+
+    // MACD
+    const macdLine = ema12 - ema26;
+    const ema12arr = emaArr(p, 12);
+    const ema26arr = emaArr(p, 26);
+    const macdArr = ema12arr.map((v, i) => v - ema26arr[i]).filter(v => v !== 0);
+    const signal = ema(macdArr, 9);
+    const macdHist = macdLine - signal;
+
+    // RSI
+    const rsiVal = calcRSI(p, 14);
+
+    // Bollinger Bands
+    const slice20 = p.slice(-20);
+    const mean = avg(slice20);
+    const std = Math.sqrt(slice20.reduce((s, v) => s + (v - mean) ** 2, 0) / slice20.length);
+    const bbUpper = mean + 2 * std;
+    const bbLower = mean - 2 * std;
+
+    // Signals
+    const rsiSignal = rsiVal > 70 ? 'SELL' : rsiVal < 30 ? 'BUY' : 'NEUTRAL';
+    const macdSignal = macdHist > 0 ? 'BUY' : 'SELL';
+    const smaSignal = last > sma20 ? 'BUY' : 'SELL';
+    const bbSignal = last > bbUpper ? 'SELL' : last < bbLower ? 'BUY' : 'NEUTRAL';
+
+    const panel = document.getElementById('indicatorsPanel');
+    panel.innerHTML = `
+      <div class="indicator-row">
+        <span class="ind-name">RSI (14)</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="rsi-bar-wrap"><div class="rsi-bar" style="width:${rsiVal}%;background:${rsiVal>70?'#f85149':rsiVal<30?'#3fb950':'#58a6ff'}"></div></div>
+          <span class="ind-value" style="color:${rsiVal>70?'#f85149':rsiVal<30?'#3fb950':'#e6edf3'}">${rsiVal.toFixed(1)}</span>
+          <span class="badge badge-${rsiSignal.toLowerCase()}">${rsiSignal}</span>
+        </div>
+      </div>
+      <div class="indicator-row">
+        <span class="ind-name">MACD (12,26,9)</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="ind-value ${chgClass(macdHist)}">${macdHist > 0 ? '+' : ''}${macdHist.toFixed(4)}</span>
+          <span class="badge badge-${macdSignal.toLowerCase()}">${macdSignal}</span>
+        </div>
+      </div>
+      <div class="indicator-row">
+        <span class="ind-name">SMA 20</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="ind-value">${fmtPrice(sma20)}</span>
+          <span class="badge badge-${smaSignal.toLowerCase()}">${smaSignal}</span>
+        </div>
+      </div>
+      <div class="indicator-row">
+        <span class="ind-name">SMA 50</span>
+        <span class="ind-value">${fmtPrice(sma50)}</span>
+      </div>
+      <div class="indicator-row">
+        <span class="ind-name">EMA 12</span>
+        <span class="ind-value">${fmtPrice(ema12)}</span>
+      </div>
+      <div class="indicator-row">
+        <span class="ind-name">BB Upper</span>
+        <span class="ind-value up">${fmtPrice(bbUpper)}</span>
+      </div>
+      <div class="indicator-row">
+        <span class="ind-name">BB Lower</span>
+        <span class="ind-value down">${fmtPrice(bbLower)}</span>
+      </div>
+      <div class="indicator-row">
+        <span class="ind-name">Bollinger Bands</span>
+        <span class="badge badge-${bbSignal.toLowerCase()}">${bbSignal}</span>
+      </div>
+      <div class="indicator-row" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border)">
+        <span class="ind-name" style="font-weight:600;color:var(--text)">Overall Signal</span>
+        <span class="badge badge-${overallSignal([rsiSignal, macdSignal, smaSignal, bbSignal]).toLowerCase()}" style="font-size:12px;padding:4px 10px">${overallSignal([rsiSignal, macdSignal, smaSignal, bbSignal])}</span>
+      </div>
+    `;
+  }
+
+  function overallSignal(signals) {
+    const buys = signals.filter(s => s === 'BUY').length;
+    const sells = signals.filter(s => s === 'SELL').length;
+    if (buys > sells) return 'BUY';
+    if (sells > buys) return 'SELL';
+    return 'NEUTRAL';
+  }
+
+  // Math helpers
+  function avg(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0; }
+
+  function ema(arr, period) {
+    if (!arr.length) return 0;
+    const k = 2 / (period + 1);
+    let e = arr[0];
+    for (let i = 1; i < arr.length; i++) e = arr[i] * k + e * (1 - k);
+    return e;
+  }
+
+  function emaArr(arr, period) {
+    const k = 2 / (period + 1);
+    const result = [arr[0]];
+    for (let i = 1; i < arr.length; i++) result.push(arr[i] * k + result[i - 1] * (1 - k));
+    return result;
+  }
+
+  function calcRSI(prices, period = 14) {
+    if (prices.length < period + 1) return 50;
+    let gains = 0, losses = 0;
+    for (let i = 1; i <= period; i++) {
+      const d = prices[i] - prices[i - 1];
+      if (d > 0) gains += d; else losses -= d;
+    }
+    let avgGain = gains / period, avgLoss = losses / period;
+    for (let i = period + 1; i < prices.length; i++) {
+      const d = prices[i] - prices[i - 1];
+      avgGain = (avgGain * (period - 1) + (d > 0 ? d : 0)) / period;
+      avgLoss = (avgLoss * (period - 1) + (d < 0 ? -d : 0)) / period;
+    }
+    if (avgLoss === 0) return 100;
+    const rs = avgGain / avgLoss;
+    return 100 - (100 / (1 + rs));
+  }
+
+  // ── Portfolio ─────────────────────────────────────────────────────────────
+
+  const CHART_COLORS = ['#58a6ff','#3fb950','#f85149','#d29922','#bc8cff','#79c0ff','#56d364','#ff7b72','#e3b341','#d2a8ff','#ffa657','#89d185'];
+
+  function loadPortfolio() {
+    try { return JSON.parse(localStorage.getItem('portfolio') || '[]'); } catch { return []; }
+  }
+  function savePortfolio() {
+    localStorage.setItem('portfolio', JSON.stringify(portfolio));
+  }
+  let portfolio = loadPortfolio();
+  let allocChartObj = null;
+
+  function openPortfolioModal(presetId) {
+    const coinId = presetId || (currentCoin && currentCoin.id) || (allCoins[0] && allCoins[0].id);
+    if (!coinId) return;
+    document.getElementById('pfCurrencyLabel').textContent = currency.toUpperCase();
+
+    // Populate coin selector
+    const sel = document.getElementById('pfCoinSelect');
+    sel.innerHTML = allCoins.map(c =>
+      `<option value="${c.id}" data-price="${c.current_price}" ${c.id === coinId ? 'selected' : ''}>${c.name} (${c.symbol.toUpperCase()})</option>`
+    ).join('');
+
+    // Pre-fill buy price with current price
+    const chosen = allCoins.find(c => c.id === coinId);
+    document.getElementById('pfBuyPrice').value = chosen ? chosen.current_price : '';
+    document.getElementById('pfQuantity').value = '';
+    document.getElementById('portfolioModal').classList.add('open');
+    setTimeout(() => document.getElementById('pfQuantity').focus(), 150);
+  }
+
+  function onPfCoinChange() {
+    const sel = document.getElementById('pfCoinSelect');
+    const opt = sel.options[sel.selectedIndex];
+    document.getElementById('pfBuyPrice').value = opt ? opt.dataset.price : '';
+  }
+
+  function closePortfolioModal() {
+    document.getElementById('portfolioModal').classList.remove('open');
+  }
+
+  function handlePortfolioOverlayClick(e) {
+    if (e.target === document.getElementById('portfolioModal')) closePortfolioModal();
+  }
+
+  function saveHolding() {
+    const sel = document.getElementById('pfCoinSelect');
+    const coinId = sel.value;
+    const coinData = allCoins.find(c => c.id === coinId);
+    const quantity = parseFloat(document.getElementById('pfQuantity').value);
+    const buyPrice = parseFloat(document.getElementById('pfBuyPrice').value);
+
+    const qEl = document.getElementById('pfQuantity');
+    const bEl = document.getElementById('pfBuyPrice');
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      qEl.style.borderColor = 'var(--red)';
+      setTimeout(() => qEl.style.borderColor = '', 1200);
+      return;
+    }
+    if (!Number.isFinite(buyPrice) || buyPrice <= 0) {
+      bEl.style.borderColor = 'var(--red)';
+      setTimeout(() => bEl.style.borderColor = '', 1200);
+      return;
+    }
+
+    // If coin already in portfolio, merge (weighted avg price)
+    const existing = portfolio.find(h => h.coinId === coinId);
+    if (existing) {
+      const totalQty = existing.quantity + quantity;
+      existing.avgBuyPrice = (existing.quantity * existing.avgBuyPrice + quantity * buyPrice) / totalQty;
+      existing.quantity = totalQty;
+    } else {
+      portfolio.push({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        coinId,
+        coinName: coinData ? coinData.name : coinId,
+        symbol: coinData ? coinData.symbol.toUpperCase() : coinId.toUpperCase(),
+        image: coinData ? coinData.image : '',
+        quantity,
+        avgBuyPrice: buyPrice,
+        currency,
+        addedAt: Date.now(),
+      });
+    }
+
+    savePortfolio();
+    closePortfolioModal();
+    renderPortfolio();
+    updateWalletBtn();
+  }
+
+  function deleteHolding(id) {
+    portfolio = portfolio.filter(h => h.id !== id);
+    savePortfolio();
+    renderPortfolio();
+    updateWalletBtn();
+  }
+
+  function updateWalletBtn() {
+    const btn = document.getElementById('detailWalletBtn');
+    if (!btn) return;
+    const has = portfolio.some(h => h.coinId === currentCoin.id);
+    btn.classList.toggle('in-portfolio', has);
+    btn.title = has ? `${currentCoin.name} is in your portfolio` : 'Add to portfolio';
+  }
+
+  function renderPortfolio() {
+    const el = document.getElementById('portfolioBody');
+    if (!portfolio.length) {
+      if (allocChartObj) { allocChartObj.destroy(); allocChartObj = null; }
+      el.innerHTML = `<div class="portfolio-empty">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M20 12V22H4V12"/><path d="M22 7H2v5h20V7z"/><path d="M12 22V7"/>
+          <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>
+        </svg>
+        No holdings yet. Add a coin to start tracking your portfolio.
+      </div>`;
+      return;
+    }
+
+    const sym = currencySymbols[currency] || '';
+
+    // Compute values; flag currency mismatch so P&L isn't mixed across currencies
+    const holdings = portfolio.map((h, i) => {
+      const coin = allCoins.find(c => c.id === h.coinId);
+      const currentPrice = coin ? coin.current_price : null;
+      const chg24 = coin ? coin.price_change_percentage_24h_in_currency : null;
+      const currentValue = currentPrice != null ? h.quantity * currentPrice : null;
+      const costBasis = h.quantity * h.avgBuyPrice;
+      const currencyMatch = h.currency === currency;
+      const pnl = currencyMatch && currentValue != null ? currentValue - costBasis : null;
+      const pnlPct = currencyMatch && costBasis > 0 && pnl != null ? (pnl / costBasis) * 100 : null;
+      const dayChange = currentValue != null && chg24 != null ? currentValue * (chg24 / 100) : null;
+      return { ...h, currentPrice, chg24, currentValue, costBasis, currencyMatch, pnl, pnlPct, dayChange, color: CHART_COLORS[i % CHART_COLORS.length] };
+    });
+
+    const totalValue = holdings.reduce((s, h) => s + (h.currentValue || 0), 0);
+    // Only sum cost basis for holdings in the current currency to keep totals meaningful
+    const matchedHoldings = holdings.filter(h => h.currencyMatch);
+    const totalCost = matchedHoldings.reduce((s, h) => s + h.costBasis, 0);
+    const totalPnl = matchedHoldings.reduce((s, h) => s + (h.pnl || 0), 0);
+    const totalPnlPct = totalCost > 0 ? (totalPnl / totalCost) * 100 : 0;
+    const total24h = holdings.reduce((s, h) => s + (h.dayChange || 0), 0);
+    const hasMismatch = holdings.some(h => !h.currencyMatch);
+
+    const pnlClass = totalPnl >= 0 ? 'pnl-positive' : 'pnl-negative';
+    const pnlSign = totalPnl >= 0 ? '+' : '';
+    const p24Class = total24h >= 0 ? 'pnl-positive' : 'pnl-negative';
+    const p24Sign = total24h >= 0 ? '+' : '';
+
+    // Destroy stale chart instance before replacing DOM
+    if (allocChartObj) { allocChartObj.destroy(); allocChartObj = null; }
+
+    el.innerHTML = `
+      <div style="padding:16px">
+        <div class="portfolio-top">
+          <div class="portfolio-stats">
+            <div class="pstat">
+              <div class="ps-label">Total Value</div>
+              <div class="ps-value">${sym}${fmt(totalValue)}</div>
+              <div class="ps-sub">${holdings.length} asset${holdings.length !== 1 ? 's' : ''}</div>
+            </div>
+            <div class="pstat">
+              <div class="ps-label">Total Cost${hasMismatch ? ' <span title="Some holdings use a different currency" style="color:var(--orange);cursor:help">⚠</span>' : ''}</div>
+              <div class="ps-value">${sym}${fmt(totalCost)}</div>
+              <div class="ps-sub">${hasMismatch ? 'same-currency only' : 'invested'}</div>
+            </div>
+            <div class="pstat">
+              <div class="ps-label">Total P&amp;L${hasMismatch ? ' <span title="P&amp;L excludes mismatched-currency holdings" style="color:var(--orange);cursor:help">⚠</span>' : ''}</div>
+              <div class="ps-value ${pnlClass}">${pnlSign}${sym}${fmt(Math.abs(totalPnl))}</div>
+              <div class="ps-sub ${pnlClass}">${pnlSign}${totalPnlPct.toFixed(2)}%</div>
+            </div>
+            <div class="pstat">
+              <div class="ps-label">24h Change</div>
+              <div class="ps-value ${p24Class}">${p24Sign}${sym}${fmt(Math.abs(total24h))}</div>
+              <div class="ps-sub ${p24Class}">${p24Sign}${totalValue > 0 ? ((total24h/totalValue)*100).toFixed(2) : '0.00'}%</div>
+            </div>
+          </div>
+          <div class="portfolio-chart-wrap">
+            <div class="pc-title">Allocation</div>
+            <canvas id="allocChart" width="150" height="150"></canvas>
+            <div class="alloc-legend" id="allocLegend"></div>
+          </div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="ptable">
+          <thead>
+            <tr>
+              <th>Coin</th>
+              <th>Qty</th>
+              <th>Avg Buy</th>
+              <th>Current</th>
+              <th>Value</th>
+              <th>P&amp;L</th>
+              <th>24h</th>
+              <th>Alloc</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${holdings.map(h => {
+              const allocPct = totalValue > 0 && h.currentValue != null ? (h.currentValue / totalValue * 100).toFixed(1) : '--';
+              const pnlStr = h.pnl != null
+                ? `<span class="${h.pnl >= 0 ? 'pnl-positive' : 'pnl-negative'}">${h.pnl >= 0 ? '+' : ''}${sym}${fmt(Math.abs(h.pnl))}<br><small>${h.pnlPct >= 0 ? '+' : ''}${h.pnlPct.toFixed(2)}%</small></span>`
+                : `<span class="neutral" title="Add-currency (${escHtml(h.currency.toUpperCase())}) differs from current (${escHtml(currency.toUpperCase())})">N/A</span>`;
+              const d24Str = h.dayChange != null ? `<span class="${h.dayChange >= 0 ? 'pnl-positive' : 'pnl-negative'}">${h.dayChange >= 0 ? '+' : ''}${sym}${fmt(Math.abs(h.dayChange))}</span>` : '--';
+              const avgBuyCurrBadge = !h.currencyMatch
+                ? ` <span class="tag" style="font-size:9px;padding:1px 4px;background:rgba(210,153,34,0.15);color:var(--orange)">${escHtml(h.currency.toUpperCase())}</span>`
+                : '';
+              return `<tr>
+                <td>
+                  <div class="coin-info">
+                    <img src="${escHtml(h.image)}" alt="${escHtml(h.symbol)}" style="width:20px;height:20px;border-radius:50%" />
+                    <div>
+                      <div class="coin-name" style="font-size:13px">${escHtml(h.coinName)}</div>
+                      <div class="coin-symbol">${escHtml(h.symbol)}</div>
+                    </div>
+                  </div>
+                </td>
+                <td style="text-align:right">${h.quantity % 1 === 0 ? h.quantity.toLocaleString() : h.quantity.toPrecision(6)}</td>
+                <td style="text-align:right">${fmtPriceRaw(h.avgBuyPrice, h.currency)}${avgBuyCurrBadge}</td>
+                <td style="text-align:right">${h.currentPrice != null ? fmtPrice(h.currentPrice) : '--'}</td>
+                <td style="text-align:right;font-weight:600">${h.currentValue != null ? sym + fmt(h.currentValue) : '--'}</td>
+                <td style="text-align:right">${pnlStr}</td>
+                <td style="text-align:right">${d24Str}</td>
+                <td style="text-align:right">
+                  <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px">
+                    <div style="width:50px;height:4px;background:var(--border);border-radius:2px;overflow:hidden">
+                      <div style="width:${allocPct}%;height:100%;background:${h.color};border-radius:2px"></div>
+                    </div>
+                    <span style="font-size:12px">${allocPct}%</span>
+                  </div>
+                </td>
+                <td style="text-align:right">
+                  <button class="del-holding-btn" onclick="deleteHolding('${escHtml(h.id)}')" title="Remove holding">&times;</button>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    // Draw allocation donut chart (allocChartObj already nulled above)
+    requestAnimationFrame(() => {
+      const canvas = document.getElementById('allocChart');
+      if (!canvas) return;
+      allocChartObj = new Chart(canvas.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: holdings.map(h => h.symbol),
+          datasets: [{
+            data: holdings.map(h => h.currentValue || h.costBasis),
+            backgroundColor: holdings.map(h => h.color),
+            borderColor: '#161b22',
+            borderWidth: 2,
+            hoverOffset: 4,
+          }]
+        },
+        options: {
+          responsive: false,
+          cutout: '68%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#1c2330',
+              borderColor: '#30363d',
+              borderWidth: 1,
+              callbacks: {
+                label: ctx2 => {
+                  const val = ctx2.raw;
+                  const pct = totalValue > 0 ? (val / totalValue * 100).toFixed(1) : '0';
+                  return ` ${sym}${fmt(val)} (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      const legendEl = document.getElementById('allocLegend');
+      if (legendEl) {
+        legendEl.innerHTML = holdings.slice(0, 6).map(h => {
+          const pct = totalValue > 0 && h.currentValue != null ? (h.currentValue / totalValue * 100).toFixed(1) : '0';
+          return `<div class="alloc-row"><div class="alloc-dot" style="background:${h.color}"></div><span class="alloc-label">${escHtml(h.symbol)}</span><span class="alloc-pct">${pct}%</span></div>`;
+        }).join('') + (holdings.length > 6 ? `<div class="alloc-row" style="color:var(--muted);font-size:10px">+${holdings.length - 6} more</div>` : '');
+      }
+    });
+  }
+
+  // ── Event listeners
+  document.getElementById('searchInput').addEventListener('input', () => {
+    currentPage = 1;
+    renderCurrentTab();
+  });
+
+  document.getElementById('currencySelect').addEventListener('change', loadMarket);
+  document.getElementById('categorySelect').addEventListener('change', loadMarket);
+
+  // Delegated click on coin table — handles row select and star toggle
+  document.getElementById('coinTable').addEventListener('click', e => {
+    const starBtn = e.target.closest('.star-btn');
+    if (starBtn) {
+      e.stopPropagation();
+      toggleWatchlist(starBtn.dataset.id, e);
+      return;
+    }
+    const row = e.target.closest('.coin-row');
+    if (row) {
+      selectCoin(row.dataset.id, row.dataset.symbol, row.dataset.name, row.dataset.image);
+    }
+  });
+
+  document.getElementById('periodBtns').addEventListener('click', e => {
+    const btn = e.target.closest('.period-btn');
+    if (!btn) return;
+    document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentPeriod = parseInt(btn.dataset.d);
+    loadPriceChart(currentCoin.id, currentPeriod);
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { closeAlertModal(); closePortfolioModal(); }
+  });
+
+  // Init
+  renderAlerts();
+  loadMarket().then(() => selectCoin('bitcoin', 'BTC', 'Bitcoin', 'https://assets.coingecko.com/coins/images/1/small/bitcoin.png'));
+</script>
+</body>
+</html>
